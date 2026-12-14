@@ -555,6 +555,34 @@ button.pill svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-widt
   .dm-n{grid-area:n}.dm-b{grid-area:b}.dm-p{grid-area:p}
   .cal-v{font-size:calc(10.5px*var(--fz));margin-top:8px}
 }
+
+/* периоды от зарплаты: таблица */
+.pt-w{overflow-x:auto;border:1px solid var(--line);border-radius:18px}
+.pt{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;width:100%}
+.pt th,.pt td{padding:2px 6px;white-space:nowrap;text-align:right;border-bottom:1px solid var(--line)}
+.pt th:first-child,.pt td:first-child{position:sticky;left:0;background:var(--surface);text-align:left;z-index:2;min-width:0}
+.pt thead th{font-weight:600;color:var(--ink);padding:8px 6px}
+.pt .inp{min-width:84px;border-color:transparent;background:transparent;padding:6px;text-align:right}
+.pt td:first-child .inp{min-width:0;width:auto;max-width:none;text-align:left;color:var(--muted);padding:6px 2px}
+.pt td{font-size:calc(15px*var(--fz))}
+.pt .inp{font-size:calc(14px*var(--fz))}
+.pt .inp:focus{border-color:var(--line);background:var(--surface)}
+.pt td:first-child{display:table-cell}
+.pt tr.sum td{background:var(--soft);font-weight:600;color:var(--ink)}
+.pt td.now,.pt th.now{background:var(--warn-bg)}
+.pt-pos{color:var(--ok-fg)}.pt-neg{color:var(--danger)}
+.pt tr.drag td{opacity:.25}
+.pt-ghost{position:fixed;z-index:60;overflow:hidden;pointer-events:none;border-radius:12px;background:var(--surface);box-shadow:0 10px 30px rgba(0,0,0,.28);transform:scale(1.02);border:1px solid var(--line)}
+.pt-ghost table{border-spacing:0}
+.pt tr.sum td:first-child .inp{color:var(--ink);font-weight:600}
+.pt tr.calc td:first-child .inp{font-size:calc(15px*var(--fz))}
+.pt td:first-child{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.pt td:first-child .inp{-webkit-user-select:text;user-select:text}.pt td:first-child .ib{display:none;vertical-align:middle}.pt tr.sel td:first-child .ib{display:inline-flex}
+.pt-plus{border:1px solid var(--line);background:var(--surface);border-radius:8px;width:28px;height:28px;font-size:18px;line-height:1;color:var(--muted)}
+.pt-menu{position:absolute;left:6px;top:38px;z-index:5;display:grid;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.15);overflow:hidden}
+.pt-menu button{border:0;background:none;padding:10px 14px;text-align:left;font-weight:400;color:var(--ink);white-space:nowrap}
+.pt-menu button:hover{background:var(--soft)}
+.pt-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.pt-tot{font-size:calc(22px*var(--fz));font-weight:600;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -1813,7 +1841,7 @@ button.pill svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-widt
   function mName(k,short){var m=+k.slice(5)-1;return(short?MS[m]:MN[m])+' '+k.slice(0,4)}
   var MP=['январе','феврале','марте','апреле','мае','июне','июле','августе','сентябре','октябре','ноябре','декабре'];
   function mIn(k){return 'в '+MP[+k.slice(5)-1]+' '+k.slice(0,4)}
-  var NOW=mKey(new Date()),TODAY=dKey(new Date()),tab='spend',recM=NOW,savedAt=0,saveErr=false,askDel='';
+  var NOW=mKey(new Date()),TODAY=dKey(new Date()),tab='per',recM=NOW,savedAt=0,saveErr=false,askDel='';
   /* категории трат по умолчанию: у них постоянные номера, поэтому на двух устройствах они не двоятся */
   var CATS0=['Еда','Кафе','Транспорт','Покупки','Развлечения','Здоровье','Другое'];
   function blank(){var c={};CATS0.forEach(function(n,i){c['c'+(i+1)]={id:'c'+(i+1),n:n,o:i+1}});return{v:1,cur:'₽',inc:{},exp:{},debts:{},goals:{},sides:{},months:{},days:{},cats:c,spend:{day:0,mode:'auto',keep:0},plan:{mode:'debts',split:50,strat:'aval',goals:'seq',extra:0,due:''}}}
@@ -2327,18 +2355,113 @@ button.pill svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-widt
     r.addEventListener('mousemove',at);r.addEventListener('mouseleave',off);r.addEventListener('touchstart',at,{passive:true});r.addEventListener('touchmove',at,{passive:true});r.addEventListener('touchend',off);
   }
 
+
+  /* ---------- «Периоды»: таблица как в Excel, колонка = зарплата 14-го или 29-го ---------- */
+  var ppMenu=false,ppDrag=null;
+  function ppNext(d){var y=d.slice(0,7),n=+d.slice(8);return n<=14?y+'-'+p2(Math.min(29,dimK(y))):mAddK(y,1)+'-14'}
+  function ppF(){
+    if(!isO(F.pp))F.pp={};var p=F.pp;if(!isO(p.t))p.t={};
+    if(!(p.day>0))p.day=1500;if(!p.from)p.from='2026-12-14';if(!(p.n>0))p.n=10;
+    if(!isO(p.lab))p.lab={i:'Итого',d:'Повседневные',b:'Остаток'};
+    if(!isO(p.rows))p.rows={o:{n:'Оклад',g:'i',o:1},p:{n:'Премия',g:'i',o:2},k:{n:'Курьер',g:'i',o:3},g:{n:'Подарки',g:'e',o:4},c:{n:'Кредитки',g:'e',o:5},x:{n:'Прочее',g:'e',o:6}};
+    if(!Object.keys(p.t).length){
+      var S={'2026-12-14':[45000,0,0,2000,23000,5000],'2026-12-29':[45000,3000,0,19900,8000,0],'2027-01-14':[50000,50000,0,15000,30000,5000],'2027-01-29':[50000,0,50000,10000,0,0],'2027-02-14':[50000,0,0,0,25000,5000],'2027-02-28':[50000,0,0,10000,0,0],'2027-03-14':[50000,0,0,0,20000,5000],'2027-03-29':[50000,0,0,0,0,0],'2027-04-14':[50000,0,0,0,20000,5000],'2027-04-29':[50000,0,0,0,0,0]};
+      Object.keys(S).forEach(function(k){var v=S[k];p.t[k]={o:v[0],p:v[1],k:v[2],g:v[3],c:v[4],x:v[5]}});
+      F.spend.mode='hand';F.spend.day=p.day;save()}
+    return p
+  }
+  function ppIds(p){return Object.keys(p.rows).filter(function(r){return isO(p.rows[r])}).sort(function(a,b){return(p.rows[a].o||0)-(p.rows[b].o||0)})}
+  function ppCol(d,p,ids){
+    var t=isO(p.t[d])?p.t[d]:{},nx=ppNext(d),e=dShift(nx,-1),n=fDd(d,nx),inc=0,ex=0,sp=0,has=0,fk=fxKeys(F);
+    ids.forEach(function(r){var v=num(t[r]);if(p.rows[r].g==='i')inc+=v;else ex+=v});
+    for(var x=d;x<=e;x=dShift(x,1)){var o=(F.days||{})[x]||{};Object.keys(o).forEach(function(id){var q=o[id];has++;if(fk&&q.n&&fk[nKey(q.n)])return;sp+=num(q.a)})}
+    var daily=has?sp:n*p.day;
+    return{d:d,e:e,inc:inc,daily:daily,plan:!has,bal:inc-ex-daily,now:d<=TODAY&&TODAY<=e}
+  }
+  function renderPer(){
+    var p=ppF(),ids=ppIds(p),ds=[],d=p.from,T=0,C;
+    for(var i=0;i<p.n;i++){ds.push(d);d=ppNext(d)}
+    C=ds.map(function(x){return ppCol(x,p,ids)});C.forEach(function(c){T+=c.bal});
+    function cls(c,x){return (c.now?'now ':'')+(x||'')}
+    function row(r){var o=p.rows[r];return '<tr data-rid="'+r+'"><td>'+fTxt('pp.rows.'+r+'.n','название','Название')+delB('pp.rows.'+r,'Удалить строку')+'</td>'+C.map(function(c){return '<td class="'+cls(c)+'">'+fNum('pp.t.'+c.d+'.'+r,'','')+'</td>'}).join('')+'</tr>'}
+    function calc(key,f,k,end,sg){return '<tr class="calc '+(k||'')+'" data-end="'+end+'"><td>'+fTxt('pp.lab.'+key,'','Название')+'</td>'+C.map(function(c){var v=f(c);return '<td class="'+cls(c)+'"><span class="'+(sg?(v<0?'pt-neg':'pt-pos'):'')+(c.plan&&key==='d'?' muted':'')+'">'+money(v)+'</span></td>'}).join('')+'</tr>'}
+    var inc=ids.filter(function(r){return p.rows[r].g==='i'}),ex=ids.filter(function(r){return p.rows[r].g!=='i'});
+    var h='';
+    h+='<div class="pt-w"><table class="pt"><thead><tr><th><button type="button" class="pt-plus" data-act="ppmenu" aria-label="Добавить">+</button>'+(ppMenu?'<div class="pt-menu"><button type="button" data-act="ppadd" data-g="i">Строка дохода</button><button type="button" data-act="ppadd" data-g="e">Строка расхода</button><button type="button" data-act="ppper">Период</button></div>':'')+'</th>'+C.map(function(c){return '<th class="'+cls(c)+'">'+dmy(c.d)+'</th>'}).join('')+'</tr></thead><tbody>'+
+      inc.map(row).join('')+calc('i',function(c){return c.inc},'sum','i')+ex.map(row).join('')+
+      calc('d',function(c){return c.daily},'','e')+calc('b',function(c){return c.bal},'sum','b',1)+'</tbody></table></div>';
+    return h
+  }
+  /* удержание строки → она «поднимается» и едет за пальцем, остальные расступаются; клик по строке → показывает × */
+  var ppPress=null,ppSwallow=0;
+  function ppFit(i){var m=document.createElement('span');m.style.cssText='position:absolute;visibility:hidden;white-space:pre;left:-9999px;font:'+getComputedStyle(i).font;m.textContent=i.value||i.placeholder||'';document.body.appendChild(m);i.style.width=Math.ceil(m.getBoundingClientRect().width)+16+'px';document.body.removeChild(m)}
+  function ppFitAll(){Array.prototype.forEach.call(document.querySelectorAll('.pt td:first-child .inp'),ppFit)}
+  document.addEventListener('input',function(e){if(e.target.matches&&e.target.matches('.pt td:first-child .inp'))ppFit(e.target)});
+  function ppSel(tr){Array.prototype.forEach.call(document.querySelectorAll('.pt tr.sel'),function(x){x.classList.remove('sel')});if(tr)tr.classList.add('sel')}
+  function ppClear(){if(ppPress){clearTimeout(ppPress.t);ppPress=null}}
+  function ppRows(){return Array.prototype.slice.call(document.querySelectorAll('.pt tbody tr'))}
+  function ppFlip(fn){
+    var rs=ppRows(),t0=rs.map(function(r){return r.getBoundingClientRect().top});fn();
+    rs.forEach(function(r,i){var dy=t0[i]-r.getBoundingClientRect().top;if(!dy)return;Array.prototype.forEach.call(r.children,function(c){c.style.transition='none';c.style.transform='translateY('+dy+'px)'})});
+    void document.body.offsetHeight;
+    rs.forEach(function(r){Array.prototype.forEach.call(r.children,function(c){if(!c.style.transform)return;c.style.transition='transform .18s ease';c.style.transform=''})})
+  }
+  function ppStart(tr,x,y){
+    var w=tr.closest('.pt-w'),wr=w.getBoundingClientRect(),r=tr.getBoundingClientRect(),g=document.createElement('div'),t=document.createElement('table');
+    t.className='pt';t.style.width=tr.closest('table').offsetWidth+'px';var cl=tr.cloneNode(true);t.appendChild(document.createElement('tbody')).appendChild(cl);
+    Array.prototype.forEach.call(tr.children,function(c,i){cl.children[i].style.width=c.offsetWidth+'px';cl.children[i].style.background='var(--surface)'});
+    g.className='pt-ghost';g.style.cssText='left:'+wr.left+'px;width:'+wr.width+'px;top:'+r.top+'px;height:'+r.height+'px';g.appendChild(t);document.body.appendChild(g);
+    ppDrag={id:tr.dataset.rid,tr:tr,g:g,dy:y-r.top};tr.classList.add('drag');
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();if(navigator.vibrate)navigator.vibrate(12)
+  }
+  function ppOver(y){
+    var tr=ppDrag.tr,rs=ppRows(),i,r,m,tg=null;
+    for(i=0;i<rs.length;i++){r=rs[i].getBoundingClientRect();if(rs[i]!==tr&&y>=r.top&&y<=r.bottom){tg=rs[i];m=(r.top+r.bottom)/2;break}}
+    if(!tg)return;var after=tr.compareDocumentPosition(tg)&4;
+    if(tg.dataset.end==='d'||tg.dataset.end==='b'){var dr=rs.filter(function(x){return x.dataset.end==='d'})[0];if(tr.nextElementSibling!==dr)ppFlip(function(){dr.parentNode.insertBefore(tr,dr)});return}
+    if(after&&y>m){if(tr.nextElementSibling!==tg.nextElementSibling)ppFlip(function(){tg.parentNode.insertBefore(tr,tg.nextSibling)})}
+    else if(!after&&y<m){ppFlip(function(){tg.parentNode.insertBefore(tr,tg)})}
+  }
+  function ppUp(){
+    ppClear();if(!ppDrag)return;var d=ppDrag;ppDrag=null;ppSwallow=Date.now()+400;
+    if(d.g&&d.g.parentNode)d.g.parentNode.removeChild(d.g);
+    var p=F.pp,seen=false,o=0;
+    ppRows().forEach(function(r){if(r.dataset.end==='i'){seen=true;return}if(r.dataset.rid&&p.rows[r.dataset.rid]){p.rows[r.dataset.rid].g=seen?'e':'i';p.rows[r.dataset.rid].o=++o}});
+    save();render()
+  }
+  document.addEventListener('pointerdown',function(e){
+    var c=e.target.closest&&e.target.closest('.pt td:first-child');
+    if(!c){ppSel(null);return}
+    var tr=c.closest('tr');ppSel(tr);
+    if(!tr.dataset.rid||e.target.closest('.ib'))return;
+    var x=e.clientX,y=e.clientY;
+    ppPress={x:x,y:y,t:setTimeout(function(){ppPress=null;ppStart(tr,x,y)},350)}
+  });
+  document.addEventListener('pointermove',function(e){
+    if(ppPress&&!ppDrag&&(Math.abs(e.clientX-ppPress.x)>8||Math.abs(e.clientY-ppPress.y)>8))ppClear();
+    if(!ppDrag)return;
+    ppDrag.g.style.top=(e.clientY-ppDrag.dy)+'px';ppOver(e.clientY)
+  });
+  document.addEventListener('pointerup',ppUp);document.addEventListener('pointercancel',ppUp);
+  document.addEventListener('touchmove',function(e){if(ppDrag&&e.cancelable)e.preventDefault()},{passive:false});
+  document.addEventListener('contextmenu',function(e){if(e.target.closest&&e.target.closest('.pt td:first-child'))e.preventDefault()});
+  document.addEventListener('click',function(e){
+    if(Date.now()<ppSwallow){e.stopPropagation();e.preventDefault();return}
+    if(!(e.target.closest&&e.target.closest('.pt td:first-child')))ppSel(null)
+  },true);
+  document.addEventListener('focusin',function(e){if(e.target.closest&&e.target.closest('.pt td:first-child'))ppSel(e.target.closest('tr'))});
   /* ---------- сборка страницы ---------- */
   /* три вкладки: «Траты» (день и календарь), «Месяц» (сводка, план, история), «Деньги» (доход, кредитки, цели, доп. источники).
      Старые адреса #plan и #sides открывают нужный раздел внутри новых вкладок */
-  var TABS=[['spend','Траты'],['set','Настройки']],TALIAS={money:['set',''],months:['spend',''],plan:['set','plan-sec'],sides:['set','sides-sec']};
+  var TABS=[['per','Периоды'],['spend','Траты'],['set','Настройки']],TALIAS={money:['set',''],months:['spend',''],plan:['set','plan-sec'],sides:['set','sides-sec']};
   function render(){
     var a=document.activeElement,id=a&&a.id,ss=null,se=null,kept={};try{ss=a.selectionStart;se=a.selectionEnd}catch(_){}
     /* недописанное в полях ввода траты переживает перерисовку (например, когда приходят записи с другого устройства) */
     [].forEach.call(view.querySelectorAll('.keep'),function(x){if(x.id&&x.value)kept[x.id]=x.value});
     /* вкладок нет: траты — главная страница, всё остальное — в «Настройках» справа сверху, как на «Колесе жизни» */
-    $('tabs').innerHTML='';$('tabs').hidden=true;$('set-btn').setAttribute('aria-pressed',tab==='set');
+    $('tabs').hidden=false;$('tabs').innerHTML=[['per','Периоды'],['spend','Траты']].map(function(x){return '<button type="button" role="tab" data-tab="'+x[0]+'" aria-selected="'+(tab===x[0])+'">'+x[1]+'</button>'}).join('');$('set-btn').setAttribute('aria-pressed',tab==='set');
     CH.plan=null;
-    view.innerHTML=tab==='set'?renderSettings():renderSpend();
+    view.innerHTML=tab==='set'?renderSettings():tab==='per'?renderPer():renderSpend();if(tab==='per')ppFitAll();
     Object.keys(kept).forEach(function(k){var x=$(k);if(x)x.value=kept[k]});
     if(tab==='set')drawChart('ch-plan',CH.plan);
     if(id&&id.indexOf('-')>0){var n=$(id);if(n&&n!==document.activeElement){n.focus();try{if(ss!=null&&n.type!=='range'&&n.type!=='month')n.setSelectionRange(ss,se)}catch(_){}}}
@@ -2362,8 +2485,8 @@ button.pill svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-widt
     if(t.id==='imp-file'&&t.files[0]){var fr=new FileReader();fr.onload=function(){try{var o=JSON.parse(String(fr.result));if(!isO(o)||o.v!==1)throw 0;F=norm(o);flowLink(F);save();render();toast('Записи загружены из файла.')}catch(_){toast('Это не файл записей «Финансов».')}};fr.readAsText(t.files[0]);t.value='';return}
     if(t.dataset.d){draft[t.dataset.d]=t.dataset.s?t.value:parseNum(t.value);if(!t.dataset.s)t.value=draft[t.dataset.d]?money(draft[t.dataset.d],1):'';return}
     if(!p)return;
-    if(t.dataset.t==='num'){setP(p,parseNum(t.value));save();render()}
-    else{setP(p,t.value.trim());save();if(t.tagName==='SELECT'||t.type==='month')render()}
+    if(t.dataset.t==='num'){setP(p,parseNum(t.value));if(p==='pp.plan'&&num(F.pp.plan)>0){F.spend.mode='hand';F.spend.day=Math.round(num(F.pp.plan)/15)}save();render()}
+    else{setP(p,t.value.trim());save();if(t.tagName==='SELECT'||t.type==='month'||t.type==='date')render()}
   });
   view.addEventListener('keydown',function(e){
     if(e.key!=='Enter')return;var id=e.target.id;
@@ -2390,7 +2513,10 @@ button.pill svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-widt
     if((b=t.closest('[data-sw]'))){setP(b.dataset.sw,getP(b.dataset.sw)?0:1);save();render();return}
     if(!(b=t.closest('[data-act]')))return;
     var a=b.dataset.act;
-    if(a==='rec')recSave();
+    if(a==='ppmenu'){ppMenu=!ppMenu;render()}
+    else if(a==='ppadd'){var pp=ppF(),mo=0,rid=nid('r');Object.keys(pp.rows).forEach(function(r){mo=Math.max(mo,pp.rows[r].o||0)});pp.rows[rid]={n:'Новая',g:b.dataset.g,o:mo+1};ppMenu=false;save();render();var fi=$('i-pp.rows.'+rid+'.n');if(fi){fi.focus();fi.select()}}
+    else if(a==='ppper'){ppF().n+=1;ppMenu=false;save();render()}
+    else if(a==='rec')recSave();
     else if(a==='spadd')spAdd();
     else if(a==='catnew'){spNewCat=true;spEdit=false;render();var ci=$('sp-newcat');if(ci)ci.focus()}
     else if(a==='catok')spCatAdd();
