@@ -583,6 +583,8 @@ button.pill svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-widt
 .pt-menu button:hover{background:var(--soft)}
 .pt-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .pt-tot{font-size:calc(22px*var(--fz));font-weight:600;font-variant-numeric:tabular-nums}
+.pt-all{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;padding:12px 16px;border:1px solid var(--line);border-radius:18px;background:var(--soft);font-size:calc(15px*var(--fz));font-variant-numeric:tabular-nums}
+.pt-all span{color:var(--muted)}.pt-all b{font-weight:600}
 </style>
 </head>
 <body>
@@ -2390,6 +2392,7 @@ button.pill svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-widt
     h+='<div class="pt-w"><table class="pt"><thead><tr><th><button type="button" class="pt-plus" data-act="ppmenu" aria-label="Добавить">+</button>'+(ppMenu?'<div class="pt-menu"><button type="button" data-act="ppadd" data-g="i">Строка дохода</button><button type="button" data-act="ppadd" data-g="e">Строка расхода</button><button type="button" data-act="ppper">Период</button></div>':'')+'</th>'+C.map(function(c){return '<th class="'+cls(c)+'">'+dmy(c.d)+'</th>'}).join('')+'</tr></thead><tbody>'+
       inc.map(row).join('')+calc('i',function(c){return c.inc},'sum','i')+ex.map(row).join('')+
       calc('d',function(c){return c.daily},'','e')+calc('b',function(c){return c.bal},'sum','b',1)+'</tbody></table></div>';
+    h+='<div class="pt-all"><span>Остаток<br>всего</span><b class="'+(T<0?'pt-neg':'')+'">'+money(T)+'</b></div>';
     return h
   }
   /* удержание строки → она «поднимается» и едет за пальцем, остальные расступаются; клик по строке → показывает × */
